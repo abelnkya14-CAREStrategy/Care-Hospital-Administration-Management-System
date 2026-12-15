@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Care Hospital Administrator Portal | Care Strategy LLC</title>
+<meta name="claude:search" content="Hospital administrator operations system demo for Tanzania. Role-based sign-in, live department dashboard, admissions, scheduling, billing, insurance claims, budget, staff, inventory, maintenance and quality records. Teal portal with charts.">
+<style>
+:root{color-scheme:light;--t:#0f766e;--d:#0b3b3c;--a:#d99a1b;--r:#c2413b;--g:#2f8f5b;--bg:#eef6f5;--c:#fff;--x:#12292a;--l:#cfe3e1;padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--t:#2bb3a6;--bg:#081c1d;--c:#102a2b;--x:#e5f2f1;--l:#234647}}:root[data-theme="dark"]{color-scheme:dark;--t:#2bb3a6;--bg:#081c1d;--c:#102a2b;--x:#e5f2f1;--l:#234647}
+*{box-sizing:border-box}body{margin:0;font:14px/1.45 system-ui,sans-serif;background:var(--bg);color:var(--x)}
+header,nav{background:var(--d);color:#fff;padding:10px 16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}header b{font-size:18px;margin-right:auto}nav{padding-top:0}
+button,input,select{font:inherit;padding:7px 10px;border-radius:6px;border:1px solid var(--l);background:var(--c);color:var(--x)}
+button{cursor:pointer;background:var(--t);border-color:var(--t);color:#fff}nav button{background:none;border-color:#ffffff40}nav button.on{background:var(--a);color:#12292a}
+main{padding:16px;max-width:1200px;margin:auto}.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr))}
+.card{background:var(--c);border:1px solid var(--l);border-radius:10px;padding:14px;margin-bottom:12px;overflow-x:auto}.k b{display:block;font-size:24px;color:var(--t)}h2,h3{margin:0 0 10px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:6px;border-bottom:1px solid var(--l);white-space:nowrap}.row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}.bad{color:var(--r);font-weight:600}
+#login{max-width:360px;margin:8vh auto}#login input,#login button{width:100%;margin-bottom:8px}svg{width:100%;height:auto}svg text{fill:var(--x);font-size:10px}
+</style></head><body><div id="app"></div>
+<script>
+const KEY='careAdmin1',$=s=>document.querySelector(s),esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),tz=n=>'TSh '+Math.round(n).toLocaleString(),day=n=>new Date(Date.now()+n*864e5).toISOString().slice(0,10);
+const WARDS={'Medical ward':40,'Surgical ward':32,'Maternity':36,'Paediatrics':30,'ICU':8};
+const UNITS=['OPD','Emergency','Theatre',...Object.keys(WARDS),'Pharmacy','Laboratory','Radiology','Records','Accounts','Laundry','Transport'];
+const num=(k,l)=>[k,l,'number'],dt=(k,l)=>[k,l,'date'],tx=(k,l)=>[k,l],sel=(k,l,o)=>[k,l,o];
+const M={
+'Patients & beds':{key:'pat',cols:[tx('ref','Patient file no.'),sel('ward','Ward',Object.keys(WARDS)),dt('date','Admitted')],flow:['Admitted','Transferred','Discharged']},
+'Scheduling':{key:'sch',cols:[tx('what','Clinic, theatre or equipment'),tx('who','Clinician or user'),dt('date','Date'),['time','Time','time']],flow:['Booked','In progress','Done']},
+'Departments':{key:'svc',cols:[sel('unit','Unit',['Pharmacy','Laboratory','Radiology']),num('vol','Services today'),num('tat','Turnaround (minutes)')]},
+'Billing':{key:'bill',cols:[tx('ref','Patient file no.'),sel('unit','Department',UNITS),num('amt','Amount (TSh)')],flow:['Unbilled','Invoiced','Paid']},
+'Insurance claims':{key:'clm',cols:[tx('ref','Patient file no.'),sel('payer','Payer',['NHIF','CHF/iCHF','NSSF SHIB','Private insurer']),num('amt','Amount (TSh)')],flow:['Verify','Submitted','Rejected','Resubmitted','Reimbursed']},
+'Budget':{key:'bud',cols:[sel('unit','Department',UNITS),num('budget','Budget (TSh)'),num('spent','Spent (TSh)'),num('rev','Revenue (TSh)')]},
+'Staff':{key:'stf',cols:[tx('name','Name'),tx('job','Job title'),sel('unit','Department',UNITS),sel('shift','Shift',['Morning','Evening','Night','Off']),num('pay','Monthly salary (TSh)'),dt('lic','Licence expiry')],flow:['Absent','Present']},
+'Inventory':{key:'inv',cols:[tx('item','Item'),tx('vendor','Vendor'),num('qty','In stock'),num('min','Reorder level'),dt('exp','Expiry')],flow:['In stock','Requisitioned','Ordered','Received']},
+'Maintenance':{key:'mnt',cols:[tx('asset','Asset or building'),sel('kind','Type',['Preventive','Repair','Safety inspection']),dt('due','Due date')],flow:['Open','In progress','Done']},
+'Quality & incidents':{key:'qa',cols:[sel('unit','Department',UNITS),tx('note','Incident or finding'),sel('level','Severity',['Low','Medium','High']),dt('date','Date')],flow:['Open','Investigating','Closed']}};
+const ALL=['Dashboard',...Object.keys(M),'Users','Audit log'];
+const ROLES={'System Admin':ALL,'Katibu wa Hospitali':ALL.filter(p=>p!='Users'),'Accountant':['Dashboard','Billing','Insurance claims','Budget'],'Records officer':['Dashboard','Patients & beds','Scheduling'],'Department user':['Dashboard','Departments','Inventory','Maintenance','Quality & incidents']};
+function seed(){return{users:[['admin','Admin@2026','System Admin'],['katibu','Katibu@2026','Katibu wa Hospitali'],['accounts','Accounts@2026','Accountant'],['records','Records@2026','Records officer'],['dept','Dept@2026','Department user']].map(([u,p,role])=>({u,p,role})),
+live:Object.fromEntries(UNITS.map(u=>[u,{q:Math.random()*12|0,wait:10+(Math.random()*40|0),staff:3+(Math.random()*10|0)}])),beds:{'Medical ward':31,'Surgical ward':24,'Maternity':33,'Paediatrics':19,'ICU':6},
+pat:[{ref:'MR-0012',ward:'ICU',date:day(0),st:'Admitted'}],sch:[{what:'Theatre 1',who:'Surgical team',date:day(0),time:'09:00',st:'Booked'}],
+svc:[{unit:'Pharmacy',vol:210,tat:14},{unit:'Laboratory',vol:165,tat:55},{unit:'Radiology',vol:48,tat:40}],
+bill:[{ref:'MR-0012',unit:'ICU',amt:450000,st:'Unbilled'},{ref:'MR-0009',unit:'OPD',amt:60000,st:'Paid'}],clm:[{ref:'MR-0007',payer:'NHIF',amt:320000,st:'Rejected'}],
+bud:[{unit:'Pharmacy',budget:90e6,spent:71e6,rev:84e6},{unit:'Laboratory',budget:40e6,spent:26e6,rev:38e6},{unit:'Radiology',budget:55e6,spent:49e6,rev:47e6},{unit:'Maternity',budget:60e6,spent:64e6,rev:41e6}],
+stf:[{name:'Sample Nurse',job:'Nurse',unit:'ICU',shift:'Morning',pay:1100000,lic:day(45),st:'Present'}],
+inv:[{item:'Surgical gloves',vendor:'MSD',qty:120,min:500,exp:day(400),st:'Requisitioned'},{item:'Oxytocin',vendor:'MSD',qty:300,min:100,exp:day(60),st:'In stock'}],
+mnt:[{asset:'Standby generator',kind:'Preventive',due:day(-3),st:'Open'}],qa:[{unit:'Maternity',note:'Delayed referral transport',level:'High',date:day(-1),st:'Open'}],log:[],rev:[182,196,188,214,229,221]}}
+let S,me,page='Dashboard';try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}S=S||seed();
+const save=m=>{S.log.unshift([new Date().toLocaleString(),me?.u||'-',m]);S.log=S.log.slice(0,100);try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const sum=(a,k)=>a.reduce((t,x)=>t+ +x[k],0),occ=w=>S.beds[w]+S.pat.filter(p=>p.ward==w&&p.st!='Discharged').length;
+const table=(h,r)=>`<div class="card"><table><tr>${h.map(x=>`<th>${x}</th>`).join('')}</tr>${r.map(c=>`<tr>${c.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')||'<tr><td>No records yet. Add one with the form.</td></tr>'}</table></div>`;
+const btn=(a,i,t)=>`<button data-a="${a}" data-i="${i}">${t}</button>`;
+const input=([k,l,t])=>Array.isArray(t)?`<select name="${k}" aria-label="${l}">${t.map(o=>`<option>${o}</option>`).join('')}</select>`:`<label>${l}<br><input name="${k}" type="${t||'text'}" ${t=='number'?'min="0"':''} required></label>`;
+const bars=(title,rows,f=v=>v)=>{const m=Math.max(1,...rows.map(r=>r[1]));return`<div class="card"><h3>${title}</h3><svg viewBox="0 0 300 ${rows.length*24}">${rows.map(([k,v],i)=>`<text x="0" y="${i*24+14}">${esc(k)}</text><rect x="95" y="${i*24+3}" height="15" rx="3" width="${v/m*130}" fill="var(--t)"/><text x="${100+v/m*130}" y="${i*24+14}">${f(v)}</text>`).join('')}</svg></div>`};
+const donut=(title,v,n)=>{const p=Math.round(v/n*100);return`<div class="card"><h3>${title}</h3><svg viewBox="0 0 120 120" style="max-width:170px"><g fill="none" stroke-width="16"><circle cx="60" cy="60" r="46" stroke="var(--l)"/><circle cx="60" cy="60" r="46" stroke="var(--${p>90?'r':'t'})" pathLength="100" stroke-dasharray="${Math.min(p,100)} 100" transform="rotate(-90 60 60)"/></g><text x="60" y="65" text-anchor="middle">${p}%</text></svg><div>${v} of ${n} beds</div></div>`};
+const trend=a=>`<div class="card"><h3>Monthly revenue (TSh millions)</h3><svg viewBox="0 0 300 130"><polyline fill="none" stroke="var(--a)" stroke-width="3" points="${a.map((v,i)=>`${15+i*54},${110-v*.4}`)}"/>${a.map((v,i)=>`<text x="${8+i*54}" y="${102-v*.4}">${v}</text><text x="${8+i*54}" y="127">${['Jun','Jul','Aug','Sep','Oct','Nov'][i]}</text>`).join('')}</svg></div>`;
+function dash(){const beds=sum(Object.entries(WARDS).map(([w])=>({n:occ(w)})),'n'),cap=Object.values(WARDS).reduce((a,b)=>a+b),L=Object.values(S.live),staff=sum(L,'staff');
+const k=[['Patients waiting',sum(L,'q')],['Average wait',Math.round(sum(L,'wait')/L.length)+' min'],['Staff on duty per bed',(staff/Math.max(beds,1)).toFixed(2)],['Collected',tz(sum(S.bill.filter(b=>b.st=='Paid'),'amt'))],['Unbilled services',S.bill.filter(b=>b.st=='Unbilled').length],['Rejected claims',S.clm.filter(c=>c.st=='Rejected').length],['Low stock items',S.inv.filter(i=>+i.qty<+i.min).length],['Overdue maintenance',S.mnt.filter(m=>m.st!='Done'&&m.due<day(0)).length],['Open incidents',S.qa.filter(q=>q.st!='Closed').length]];
+return`<div class="row">Updated ${new Date().toLocaleTimeString()}. Queues, waits and duty numbers are simulated.</div><div class="grid">${k.map(x=>`<div class="card k">${x[0]}<b>${x[1]}</b></div>`).join('')}</div><div class="grid">${donut('Bed occupancy',beds,cap)}${trend(S.rev)}${bars('Service volume today',S.svc.map(s=>[s.unit,+s.vol]))}</div><h3>Departments and sections</h3><div class="grid">${UNITS.map(u=>{const x=S.live[u];return`<div class="card"><h3>${u}</h3><div class="${x.wait>45?'bad':''}">Queue ${x.q}, wait ${x.wait} min${x.wait>45?' (long)':''}</div><div>Staff on duty ${x.staff}</div>${WARDS[u]?`<div class="${occ(u)>=WARDS[u]?'bad':''}">Beds ${occ(u)} of ${WARDS[u]}</div>`:''}</div>`}).join('')}</div>`}
+const flag=(k,r)=>k=='qty'&&+r.qty<+r.min||['exp','lic'].includes(k)&&r[k]<day(90)||k=='due'&&r.st!='Done'&&r.due<day(0)||k=='spent'&&+r.spent>+r.budget;
+function module(p){const m=M[p],rows=S[m.key],money=['amt','budget','spent','rev','pay'];
+let extra='';if(m.key=='bud')extra=bars('Spending by department (TSh millions)',rows.map(r=>[r.unit,+r.spent/1e6]),Math.round)+bars('Margin by department (revenue less spending)',rows.map(r=>[r.unit,Math.max(0,(r.rev-r.spent)/1e6)]),Math.round);
+if(m.key=='stf')extra=`<div class="card">Monthly payroll: <b>${tz(sum(rows,'pay'))}</b></div>`;
+return`<form class="card row" data-f="${m.key}">${m.cols.map(input).join('')}<button>Add record</button></form><div class="row">${btn('csv',p,'Download CSV')}</div>`+table([...m.cols.map(c=>c[1]),m.flow?'Status':'',''],rows.map((r,i)=>[...m.cols.map(([k])=>`<span class="${flag(k,r)?'bad':''}">${money.includes(k)?tz(r[k]):esc(r[k])}</span>`),m.flow?r.st+' '+btn('next',i,'Change'):'',btn('del',i,'Remove')]))+extra}
+function view(){if(page=='Dashboard')return dash();if(M[page])return module(page);
+if(page=='Users')return`<form class="card row" data-f="user">${[tx('u','Username'),['p','Password','password'],sel('role','Role',Object.keys(ROLES))].map(input).join('')}<button>Add or reset user</button></form><div class="row">${btn('backup','','Download backup')}</div>`+table(['Username','Role',''],S.users.map((u,i)=>[esc(u.u),u.role,u.u=='admin'?'':btn('deluser',i,'Remove')]));
+return table(['Time','User','Action'],S.log.map(l=>l.map(esc)))}
+function draw(){if(!me){$('#app').innerHTML=`<form id="login" class="card" data-f="login"><h2>Hospital Administrator Portal</h2><p>Mfumo wa Katibu wa Hospitali</p><input name="u" placeholder="Username" aria-label="Username" required><input name="p" type="password" placeholder="Password" aria-label="Password" required><button>Sign in</button><div class="bad" id="err" role="alert"></div><small>Care Strategy LLC, Moshi, Tanzania</small></form>`;return}
+$('#app').innerHTML=`<header><b>Care Hospital Administrator</b>${esc(me.u)} (${me.role})${btn('exit','','Sign out')}</header><nav>${ROLES[me.role].map(p=>`<button data-p="${p}" class="${p==page?'on':''}">${p}</button>`).join('')}</nav><main><h2>${page}</h2>${view()}<small>Owned by Care Strategy LLC. Demonstration data.</small></main>`}
+const dl=window.claude?.use?.('downloads');
+async function file(n,t){const d=await dl;if(d){try{await d.save({filename:n,data:t})}catch(e){}return}const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([t]));a.download=n;a.click()}
+const cell=v=>'"'+String(v??'').replace(/^[=+\-@]/,"'$&").replace(/"/g,'""')+'"';
+document.addEventListener('submit',e=>{e.preventDefault();const f=e.target.dataset.f,o=Object.fromEntries(new FormData(e.target));
+if(f=='login'){me=S.users.find(u=>u.u==o.u&&u.p==o.p);if(!me){$('#err').textContent='Wrong username or password.';return}page='Dashboard';save('Signed in')}
+else if(f=='user'){S.users=S.users.filter(u=>u.u!=o.u);S.users.push(o.u=='admin'?{...o,role:'System Admin'}:o);save('Saved user '+o.u)}
+else{const m=Object.values(M).find(m=>m.key==f);if(m.flow)o.st=m.flow[0];S[f].push(o);save('Added record: '+page)}draw()});
+document.addEventListener('click',e=>{const b=e.target.closest('button[data-a],button[data-p]');if(!b)return;const{a,i,p}=b.dataset,m=M[page];
+if(p)page=p;else if(a=='exit'){save('Signed out');me=null}
+else if(a=='next'){const r=S[m.key][i];r.st=m.flow[(m.flow.indexOf(r.st)+1)%m.flow.length];save(page+' status: '+r.st)}
+else if(a=='del'){if(b.textContent!='Confirm remove'){b.textContent='Confirm remove';return}S[m.key].splice(i,1);save('Removed record: '+page)}
+else if(a=='deluser'){S.users.splice(i,1);save('Removed a user')}
+else if(a=='csv'){const x=M[i],k=[...x.cols.map(c=>c[0]),...(x.flow?['st']:[])];file(x.key+'.csv',[k,...S[x.key].map(r=>k.map(c=>r[c]))].map(r=>r.map(cell).join(',')).join('\n'));return}
+else if(a=='backup'){file('backup.json',JSON.stringify({...S,users:S.users.map(({p,...u})=>u)}));return}
+draw()});
+addEventListener('storage',e=>{if(e.key==KEY&&e.newValue){S=JSON.parse(e.newValue);draw()}});
+setInterval(()=>{const x=S.live[UNITS[Math.random()*UNITS.length|0]],r=()=>Math.random()<.5?-1:1;x.q=Math.max(0,x.q+r());x.wait=Math.max(5,x.wait+r()*3);x.staff=Math.max(1,x.staff+r());if(me&&page=='Dashboard')draw()},4000);
+draw();
+</script></body></html>
